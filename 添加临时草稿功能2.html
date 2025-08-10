@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人技术笔记知识库</title>
+    <script src="https://cdn.tailwindcss.com/3.3.3"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/dist/highlight.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.2.12/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/2.4.0/purify.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leancloud-storage@4.12.0/dist/av-min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+        .dark body {
+            background-color: #1a1a2e;
+            color: #e6e6e6;
+        }
+        .dark .bg-white {
+            background-color: #212134 !important;
+        }
+        .dark .bg-gray-50 {
+            background-color: #1a1a2e !important;
+        }
+        .dark .bg-gray-100 {
+            background-color: #2d2d42 !important;
+        }
+        .dark .text-gray-800 {
+            color: #e6e6e6 !important;
+        }
+        .dark .text-gray-600 {
+            color: #a0a0b8 !important;
+        }
+        .dark .border-gray-200 {
+            border-color: #2d2d42 !important;
+        }
+        .dark .bg-blue-600 {
+            background-color: #4dabf7 !important;
+        }
+        .dark .hover\:bg-blue-700:hover {
+            background-color: #3a8fd4 !important;
+        }
+        .markdown-body {
+            line-height: 1.6;
+        }
+        .markdown-body pre {
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .markdown-body code {
+            font-family: 'Fira Code', monospace;
+        }
+        .tag-cloud a {
+            transition: all 0.3s ease;
+        }
+        .tag-cloud a:hover {
+            transform: scale(1.1);
+        }
+        .note-card {
+            transition: all 0.3s ease;
+        }
+        .note-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        .toc-item {
+            transition: all 0.2s ease;
+        }
+        .toc-item:hover {
+            color: #4dabf7;
+            transform: translateX(5px);
+        }
+        .search-highlight {
+            background-color: rgba(255, 255, 0, 0.3);
+        }
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+        }
+        .editor-modal {
+            max-height: 90vh;
+            max-width: 90vw;
+        }
+        .auth-card {
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .empty-state {
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .sync-status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            border-radius: 8px;
+            background-color: #4dabf7;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 1000;
+        }
+        .sync-status.show {
+            opacity: 1;
+        }
+        .sync-status i {
+            margin-right: 8px;
+        }
+        /* 新增：未登录提示遮罩层 */
+        .login-prompt-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        .login-prompt-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .login-prompt-card {
+            background-color: white;
+            dark:bg-gray-800;
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 400px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        .login-prompt-icon {
+            font-size: 48px;
+            color: #4dabf7;
+            margin-bottom: 20px;
+        }
+        .login-prompt-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            color: #1a202c;
+        }
+        .login-prompt-message {
+            color: #4a5568;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+        .login-prompt-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        .login-prompt-button {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .login-prompt-login {
+            background-color: #4dabf7;
+            color: white;
+        }
+        .login-prompt-login:hover {
+            background-color: #3b82f6;
+        }
+        .login-prompt-register {
+            background-color: #edf2f7;
+            color: #4a5568;
+        }
+        .login-prompt-register:hover {
+            background-color: #e2e8f0;
+        }
+         /* 自定义 C# 关键词颜色（如`public`标蓝色，`if`标绿色），修改 CSS 样式 */
+         .hljs {
+            color: #4a5568;
+        }
+        .hljs-keyword {
+            color: #4dabf7;
+        }
+
+    </style>
+</head>
+
+<body class="bg-gray-50 text-gray-800 dark:bg-gray-900 dark:text-gray-200">
+  <!--引入轻量的语法高亮库highlight.js:通过CDN链接加载-->
+  <!--引入轻量的语法高亮库highlight.js:通过CDN链接加载-->
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/dist/highlight.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/default.css">
+    <!-- 未登录提示遮罩层 -->
+    <div class="login-prompt-overlay" id="loginPromptOverlay">
+        <div class="login-prompt-card">
+            <div class="login-prompt-icon">
+                <i class="fas fa-user-circle"></i>
+            </div>
+            <h2 class="login-prompt-title">欢迎使用技术笔记</h2>
+            <p class="login-prompt-message">请先登录您的账号，以同步和管理您的技术笔记。登录后即可访问所有功能。</p>
+            <div class="login-prompt-buttons">
+                <button class="login-prompt-button login-prompt-login" id="promptLoginBtn">登录</button>
+                <button class="login-prompt-button login-prompt-register" id="promptRegisterBtn">注册</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex flex-col min-h-screen">
+        <!-- 顶部导航栏 -->
+        <header class="bg-white dark:bg-gray-800 shadow-sm py-4 px-6">
+            <div class="container mx-auto flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <h1 class="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                        <i class="fas fa-book mr-2"></i>技术笔记
+                    </h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="userInfo" class="hidden">
+                        <span class="mr-2" id="usernameDisplay"></span>
+                        <button id="logoutBtn" class="text-blue-600 dark:text-blue-400 hover:underline">退出</button>
+                    </div>
+                    <div id="authButtons">
+                        <button id="loginBtn" class="text-blue-600 dark:text-blue-400 hover:underline">登录</button>
+                        <span class="mx-2 text-gray-400">|</span>
+                        <button id="registerBtn" class="text-blue-600 dark:text-blue-400 hover:underline">注册</button>
+                    </div>
+                    <button id="newNoteBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center transition-colors hidden">
+                        <i class="fas fa-plus mr-2"></i>新建笔记
+                    </button>
+                    <div class="relative">
+                        <input type="text" placeholder="搜索笔记..." 
+                               class="pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 w-64"
+                               id="searchInput">
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                    <button id="themeToggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
+                        <i class="fas fa-moon dark:hidden"></i>
+                        <i class="fas fa-sun hidden dark:block"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 flex overflow-hidden">
+            <!-- 左侧分类导航 -->
+            <aside class="w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 overflow-y-auto p-4 hidden md:block">
+                <div class="mb-8">
+                    <h2 class="text-lg font-semibold mb-4 text-blue-600 dark:text-blue-400">
+                        <i class="fas fa-folder-open mr-2"></i>分类
+                    </h2>
+                    <ul class="space-y-2">
+                        <li>
+                            <a href="#" class="category-header flex items-center px-3 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-700 text-blue-600 dark:text-blue-400 filter-link" data-category="前端开发">
+                                <i class="fas fa-code mr-2"></i>前端开发
+                            </a>
+                            <ul class="ml-6 mt-1 space-y-1">
+                                <li><a href="#" class="block px-3 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 filter-link" data-tag="JavaScript">JavaScript</a></li>
+                                <li><a href="#" class="block px-3 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 filter-link" data-tag="React">React</a></li>
+                                <li><a href="#" class="block px-3 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 filter-link" data-tag="Vue">Vue</a></li>
+                            </ul>
+                        </li>
+                        <li>
+                            <a href="#" class="category-header flex items-center px-3 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-700 filter-link" data-category="后端开发">
+                                <i class="fas fa-server mr-2"></i>后端开发
+                            </a>
+                            <ul class="ml-6 mt-1 space-y-1">
+                                <li><a href="#" class="block px-3 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 filter-link" data-tag="Node.js">Node.js</a></li>
+                                <li><a href="#" class="block px-3 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 filter-link" data-tag="Python">Python</a></li>
+                                <li><a href="#" class="block px-3 py-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 filter-link" data-tag="Java">Java</a></li>
+                            </ul>
+                        </li>
+                        <li>
+                            <a href="#" class="category-header flex items-center px-3 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-700 filter-link" data-category="数据库">
+                                <i class="fas fa-database mr-2"></i>数据库
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="category-header flex items-center px-3 py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-700 filter-link" data-category="网络与安全">
+                                <i class="fas fa-network-wired mr-2"></i>网络与安全
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+                <div>
+                    <h2 class="text-lg font-semibold mb-4 text-blue-600 dark:text-blue-400">
+                        <i class="fas fa-tags mr-2"></i>标签云
+                    </h2>
+                    <div class="tag-cloud flex flex-wrap gap-2">
+                        <a href="#" class="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm filter-link" data-tag="JavaScript">JavaScript</a>
+                        <a href="#" class="px-3 py-1 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-full text-sm filter-link" data-tag="React">React</a>
+                        <a href="#" class="px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded-full text-sm filter-link" data-tag="Vue">Vue</a>
+                        <a href="#" class="px-3 py-1 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 rounded-full text-sm filter-link" data-tag="Node.js">Node.js</a>
+                        <a href="#" class="px-3 py-1 bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200 rounded-full text-sm filter-link" data-tag="Python">Python</a>
+                        <a href="#" class="px-3 py-1 bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200 rounded-full text-sm filter-link" data-tag="数据库">数据库</a>
+                        <a href="#" class="px-3 py-1 bg-pink-100 dark:bg-pink-900 text-pink-800 dark:text-pink-200 rounded-full text-sm filter-link" data-tag="网络安全">网络安全</a>
+                        <a href="#" class="px-3 py-1 bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200 rounded-full text-sm filter-link" data-tag="算法">算法</a>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 中间笔记列表区 -->
+            <div class="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-gray-900">
+                <div id="notesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- 笔记卡片将通过JavaScript动态生成 -->
+                    <div class="empty-state col-span-full" id="emptyNotesState">
+                        <i class="fas fa-sticky-note text-6xl text-gray-300 dark:text-gray-600 mb-4"></i>
+                        <h3 class="text-xl font-medium text-gray-500 dark:text-gray-400 mb-2">暂无笔记</h3>
+                        <p class="text-gray-400 dark:text-gray-500 mb-6">登录后即可查看和管理您的笔记</p>
+                        <button id="emptyStateLoginBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg">
+                            <i class="fas fa-sign-in-alt mr-2"></i>立即登录
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧笔记详情区 -->
+            <aside class="w-0 lg:w-96 bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 overflow-y-auto transition-all duration-300" id="noteDetailPanel">
+                <div class="p-6">
+                    <div class="flex justify-between items-start mb-6">
+                        <h2 id="noteDetailTitle" class="text-2xl font-bold text-gray-800 dark:text-white"></h2>
+                        <div class="flex space-x-2">
+                            <button id="editNoteBtn" class="p-2 text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button id="deleteNoteBtn" class="p-2 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            <button id="closeNoteBtn" class="p-2 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 lg:hidden">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center text-sm text-gray-500 dark:text-gray-400 mb-6">
+                        <span id="noteDetailDate"></span>
+                        <span class="mx-2">•</span>
+                        <span id="noteDetailCategory"></span>
+                    </div>
+                    <div class="flex flex-wrap gap-2 mb-6" id="noteDetailTags">
+                        <!-- 标签将通过JavaScript动态生成 -->
+                    </div>
+                    <div class="markdown-body" id="noteDetailContent"></div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <!-- 登录模态框 -->
+    <div class="fixed inset-0 modal-overlay flex items-center justify-center z-50 hidden" id="loginModal">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-8 w-full max-w-md">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-white">账号登录</h2>
+                <button class="close-modal text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label for="loginUsername" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">用户名</label>
+                    <input type="text" id="loginUsername" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700" required>
+                </div>
+                <div>
+                    <label for="loginPassword" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">密码</label>
+                    <input type="password" id="loginPassword" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700" required>
+                </div>
+                <div class="text-red-500 text-sm hidden" id="loginError"></div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg transition-colors">
+                    <i class="fas fa-sign-in-alt mr-2"></i>登录
+                </button>
+            </form>
+            <p class="mt-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                还没有账号？ <button id="switchToRegister" class="text-blue-600 dark:text-blue-400 hover:underline">立即注册</button>
+            </p>
+        </div>
+    </div>
+
+    <!-- 注册模态框 -->
+    <div class="fixed inset-0 modal-overlay flex items-center justify-center z-50 hidden" id="registerModal">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-8 w-full max-w-md">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-white">账号注册</h2>
+                <button class="close-modal text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="registerForm" class="space-y-4">
+                <div>
+                    <label for="registerUsername" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">用户名</label>
+                    <input type="text" id="registerUsername" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700" required>
+                </div>
+                <div>
+                    <label for="registerPassword" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">密码</label>
+                    <input type="password" id="registerPassword" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700" required minlength="6">
+                </div>
+                <div>
+                    <label for="registerConfirmPassword" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">确认密码</label>
+                    <input type="password" id="registerConfirmPassword" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700" required>
+                </div>
+                <div class="text-red-500 text-sm hidden" id="registerError"></div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg transition-colors">
+                    <i class="fas fa-user-plus mr-2"></i>注册
+                </button>
+            </form>
+            <p class="mt-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                已有账号？ <button id="switchToLogin" class="text-blue-600 dark:text-blue-400 hover:underline">立即登录</button>
+            </p>
+        </div>
+    </div>
+
+    <!-- 新建/编辑笔记模态框 -->
+    <div class="fixed inset-0 modal-overlay flex items-center justify-center z-50 hidden" id="noteEditorModal">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-4xl editor-modal">
+            <div class="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                <h2 class="text-xl font-bold text-gray-800 dark:text-white" id="editorModalTitle">新建笔记</h2>
+                <button class="close-modal text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto max-h-[calc(90vh-150px)]">
+                <form id="noteEditorForm" class="space-y-6">
+                    <div>
+                        <label for="noteTitle" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">标题</label>
+                        <input type="text" id="noteTitle" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700" required>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="noteCategory" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">分类</label>
+                            <select id="noteCategory" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700">
+                                <option value="前端开发">前端开发</option>
+                                <option value="后端开发">后端开发</option>
+                                <option value="数据库">数据库</option>
+                                <option value="网络与安全">网络与安全</option>
+                                <option value="c#">c#</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="noteTags" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">标签（用逗号分隔）</label>
+                            <input type="text" id="noteTags" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700" placeholder="例如: JavaScript, React, 前端">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="noteContent" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">内容 (Markdown格式)</label>
+                        <textarea id="noteContent" rows="15" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 font-mono text-sm" required placeholder="使用Markdown格式编写笔记内容..."></textarea>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">支持Markdown语法，可使用#标题、**粗体**、*斜体*、`代码`等格式</p>
+                    </div>
+                </form>
+            </div>
+
+            <div class="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-4">
+                <button class="close-modal px-6 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">取消</button>
+                <button id="RestoreDraftBtn" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+                    <i class="fas fa-save mr-2"></i>恢复草稿
+                </button>
+                <button id="saveNoteBtn" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+                    <i class="fas fa-save mr-2"></i>保存笔记
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 同步状态提示 -->
+    <div class="sync-status" id="syncStatus">
+        <i class="fas fa-sync-alt"></i>
+        <span id="syncStatusText">正在同步笔记...</span>
+    </div>
+
+    <script>
+        // 初始化LeanCloud
+        AV.init({
+            appId: '1Piu8Osw8xjvpc3LFnkJlTQf-gzGzoHsz',
+            appKey: '0J2rzzLQ7rdtBYIe4lYPt7QY',
+            serverURL: 'https://1piu8osw.lc-cn-n1-shared.com'
+          
+        });
+
+        // DOM元素
+        const userInfoEl = document.getElementById('userInfo');
+        const authButtonsEl = document.getElementById('authButtons');
+        const usernameDisplayEl = document.getElementById('usernameDisplay');
+        const newNoteBtn = document.getElementById('newNoteBtn');
+        const notesContainerEl = document.getElementById('notesContainer');
+        const emptyNotesStateEl = document.getElementById('emptyNotesState');
+        const syncStatusEl = document.getElementById('syncStatus');
+        const syncStatusTextEl = document.getElementById('syncStatusText');
+        const loginPromptOverlay = document.getElementById('loginPromptOverlay');
+        
+        // 全局变量
+        let currentUser = null;
+        let currentNote = null;
+        let notes = [];
+        let isSyncing = false;
+
+        // 显示同步状态
+        function showSyncStatus(message, isError = false) {
+            syncStatusTextEl.textContent = message;
+            syncStatusEl.className = 'sync-status show';
+            
+            if (isError) {
+                syncStatusEl.style.backgroundColor = '#e53e3e';
+            } else {
+                syncStatusEl.style.backgroundColor = '#4dabf7';
+            }
+            
+            setTimeout(() => {
+                syncStatusEl.className = 'sync-status';
+            }, 3000);
+        }
+
+        // 检查登录状态
+        function checkLoginStatus() {
+            currentUser = AV.User.current();
+            if (currentUser) {
+                // 用户已登录 - 隐藏登录提示
+                loginPromptOverlay.classList.remove('show');
+                usernameDisplayEl.textContent = currentUser.getUsername();
+                userInfoEl.classList.remove('hidden');
+                authButtonsEl.classList.add('hidden');
+                newNoteBtn.classList.remove('hidden');
+                
+                // 加载用户笔记
+                loadUserNotes();
+            } else {
+                // 用户未登录 - 显示登录提示
+                loginPromptOverlay.classList.add('show');
+                userInfoEl.classList.add('hidden');
+                authButtonsEl.classList.remove('hidden');
+                newNoteBtn.classList.add('hidden');
+                
+                // 清空笔记列表
+                notes = [];
+                renderNotes();
+            }
+        }
+
+        // 加载用户笔记
+        function loadUserNotes() {
+            if (!currentUser || isSyncing) return;
+            
+            isSyncing = true;
+            showSyncStatus('正在同步笔记...');
+            
+            const Note = AV.Object.extend('Note');
+            const query = new AV.Query(Note);
+            query.equalTo('author', AV.User.current());
+            query.descending('updatedAt');
+            
+            query.find()
+                .then(results => {
+                    notes = results.map(note => ({
+                        id: note.id,
+                        title: note.get('title'),
+                        content: note.get('content'),
+                        category: note.get('category'),
+                        tags: note.get('tags') || [],
+                        createdAt: note.createdAt,
+                        updatedAt: note.updatedAt
+                    }));
+                    
+                    // 保存到本地存储作为备份
+                    localStorage.setItem('userNotesBackup', JSON.stringify(notes));
+                    
+                    renderNotes();
+                    showSyncStatus('笔记同步成功');
+                    isSyncing = false;
+                })
+                .catch(error => {
+                    console.error('加载笔记失败:', error);
+                    
+                    // 尝试从本地存储加载备份
+                    const backupNotes = localStorage.getItem('userNotesBackup');
+                    if (backupNotes) {
+                        notes = JSON.parse(backupNotes);
+                        renderNotes();
+                        showSyncStatus('无法连接到服务器，已加载本地备份笔记', true);
+                    } else {
+                        showSyncStatus('加载笔记失败，请稍后重试', true);
+                    }
+                    
+                    isSyncing = false;
+                });
+        }
+
+        // 保存笔记到云端
+        function saveNoteToCloud(noteData, isNewNote = true) {
+            if (!currentUser) return Promise.reject(new Error('用户未登录'));
+            
+            isSyncing = true;
+            showSyncStatus(isNewNote ? '正在创建笔记...' : '正在更新笔记...');
+            
+            return new Promise((resolve, reject) => {
+                if (isNewNote) {
+                    // 创建新笔记
+                    const Note = AV.Object.extend('Note');
+                    const note = new Note();
+                    
+                    note.set('title', noteData.title);
+                    note.set('content', noteData.content);
+                    note.set('category', noteData.category);
+                    note.set('tags', noteData.tags);
+                    note.set('author', AV.User.current());
+                    
+                    note.save()
+                        .then(savedNote => {
+                            const newNote = {
+                                id: savedNote.id,
+                                title: savedNote.get('title'),
+                                content: savedNote.get('content'),
+                                category: savedNote.get('category'),
+                                tags: savedNote.get('tags') || [],
+                                createdAt: savedNote.createdAt,
+                                updatedAt: savedNote.updatedAt
+                            };
+                            
+                            notes.unshift(newNote);
+                            renderNotes();
+                            showSyncStatus('笔记创建成功');
+                            isSyncing = false;
+                            resolve(newNote);
+                        })
+                        .catch(error => {
+                            console.error('创建笔记失败:', error);
+                            showSyncStatus('创建笔记失败，请稍后重试', true);
+                            isSyncing = false;
+                            reject(error);
+                        });
+                } else {
+                    // 更新现有笔记
+                    const note = AV.Object.createWithoutData('Note', noteData.id);
+                    
+                    note.set('title', noteData.title);
+                    note.set('content', noteData.content);
+                    note.set('category', noteData.category);
+                    note.set('tags', noteData.tags);
+                    
+                    note.save()
+                        .then(updatedNote => {
+                            const updatedNoteData = {
+                                id: updatedNote.id,
+                                title: updatedNote.get('title'),
+                                content: updatedNote.get('content'),
+                                category: updatedNote.get('category'),
+                                tags: updatedNote.get('tags') || [],
+                                createdAt: noteData.createdAt,
+                                updatedAt: updatedNote.updatedAt
+                            };
+                            
+                            // 更新本地笔记列表
+                            const index = notes.findIndex(n => n.id === noteData.id);
+                            if (index !== -1) {
+                                notes[index] = updatedNoteData;
+                            }
+                            
+                            renderNotes();
+                            showSyncStatus('笔记更新成功');
+                            isSyncing = false;
+                            resolve(updatedNoteData);
+                        })
+                        .catch(error => {
+                            console.error('更新笔记失败:', error);
+                            showSyncStatus('更新笔记失败，请稍后重试', true);
+                            isSyncing = false;
+                            reject(error);
+                        });
+                }
+            });
+        }
+
+        // 渲染笔记列表
+        function renderNotes() {
+            if (notes.length === 0) {
+                notesContainerEl.innerHTML = '';
+                emptyNotesStateEl.classList.remove('hidden');
+                return;
+            }
+            
+            emptyNotesStateEl.classList.add('hidden');
+            
+            let notesHTML = '';
+            notes.forEach(note => {
+                // 截断内容作为预览
+                const preview = note.content.length > 100 
+                    ? note.content.substring(0, 100) + '...' 
+                    : note.content;
+                
+                // 格式化日期
+                const date = new Date(note.updatedAt);
+                const formattedDate = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
+                
+                // 生成标签HTML
+                const tagsHTML = note.tags.map(tag => `
+                    <span class="px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-xs">
+                        ${tag}
+                    </span>
+                `).join('');
+                
+                notesHTML += `
+                    <div class="note-card bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden" data-note-id="${note.id}">
+                        <div class="p-6">
+                            <h3 class="text-xl font-semibold mb-2 text-gray-800 dark:text-white line-clamp-2">${note.title}</h3>
+                            <p class="text-gray-600 dark:text-gray-400 mb-4 line-clamp-3">${preview}</p>
+                            <div class="flex flex-wrap gap-2 mb-4">
+                                ${tagsHTML}
+                            </div>
+                            <div class="flex justify-between items-center text-sm text-gray-500 dark:text-gray-400">
+                                <span>${formattedDate}</span>
+                                <span>${note.category}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            notesContainerEl.innerHTML = notesHTML;
+            
+            // 添加笔记点击事件
+            document.querySelectorAll('.note-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const noteId = card.getAttribute('data-note-id');
+                    showNoteDetail(noteId);
+                });
+            });
+        }
+
+        // 显示笔记详情
+        function showNoteDetail(noteId) {
+            const note = notes.find(n => n.id === noteId);
+            if (!note) return;
+            
+            currentNote = note;
+            
+            // 渲染Markdown内容
+            document.getElementById('noteDetailTitle').textContent = note.title;
+            //设置创建日期
+            document.getElementById('noteDetailDate').textContent = note.createdAt;
+
+            //设置笔记详细内容
+            document.getElementById('noteDetailContent').innerHTML = marked.parse(DOMpurify.sanitize(note.content));
+             //调用`hljs.highlightElement()`实现Markdown文字实时高亮
+             hljs.highlightElement(document.getElementById('noteDetailContent'));
+            
+            // 格式化日期
+            const date = new Date(note.updatedAt);
+            const formattedDate = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
+            document.getElementById('noteDetailDate').textContent = formattedDate;
+            
+            document.getElementById('noteDetailCategory').textContent = note.category;
+            
+            // 生成标签
+            const tagsHTML = note.tags.map(tag => `
+                <span class="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm">
+                    ${tag}
+                </span>
+            `).join('');
+            document.getElementById('noteDetailTags').innerHTML = tagsHTML;
+            
+            // 显示详情面板
+            document.getElementById('noteDetailPanel').style.width = '100%';
+            document.getElementById('noteDetailPanel').style.maxWidth = '800px';
+            
+            // 高亮代码
+            document.querySelectorAll('pre code').forEach(block => {
+                hljs.highlightElement(block);
+            });
+        }
+
+        // 登录处理
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            const errorEl = document.getElementById('loginError');
+            
+            try {
+                const user = await AV.User.logIn(username, password);
+                currentUser = user;
+                checkLoginStatus();
+                closeAllModals();
+            } catch (error) {
+                errorEl.textContent = '用户名或密码错误';
+                errorEl.classList.remove('hidden');
+            }
+        });
+
+        // 注册处理
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('registerUsername').value;
+            const password = document.getElementById('registerPassword').value;
+            const confirmPassword = document.getElementById('registerConfirmPassword').value;
+            const errorEl = document.getElementById('registerError');
+            
+            if (password !== confirmPassword) {
+                errorEl.textContent = '两次密码输入不一致';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+            
+            try {
+                const user = new AV.User();
+                user.setUsername(username);
+                user.setPassword(password);
+                await user.signUp();
+                
+                currentUser = user;
+                checkLoginStatus();
+                closeAllModals();
+            } catch (error) {
+                errorEl.textContent = error.message || '注册失败，请稍后重试';
+                errorEl.classList.remove('hidden');
+            }
+        });
+
+        // 登出处理
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            try {
+                await AV.User.logOut();
+                currentUser = null;
+                checkLoginStatus();
+            } catch (error) {
+                console.error('登出失败:', error);
+            }
+        });
+
+        // 保存笔记处理
+        document.getElementById('saveNoteBtn').addEventListener('click', async () => {
+            const title = document.getElementById('noteTitle').value;
+            const category = document.getElementById('noteCategory').value;
+            const content = document.getElementById('noteContent').value;
+            const tagsInput = document.getElementById('noteTags').value;
+            const tags = tagsInput ? tagsInput.split(',').map(tag => tag.trim()) : [];
+            
+            const noteData = {
+                title,
+                category,
+                content,
+                tags
+            };
+            
+            try {
+                // 判断是新建还是编辑
+                if (currentNote) {
+                    noteData.id = currentNote.id;
+                    await saveNoteToCloud(noteData, false);
+                } else {
+                    await saveNoteToCloud(noteData, true);
+                }
+                
+                closeAllModals();
+            } catch (error) {
+                console.error('保存笔记失败:', error);
+                alert('保存笔记失败: ' + error.message);
+            }
+        });
+
+        // 关闭所有模态框
+        function closeAllModals() {
+            document.querySelectorAll('.modal-overlay').forEach(modal => {
+                modal.classList.add('hidden');
+            });
+        }
+
+        // 模态框关闭按钮事件
+        document.querySelectorAll('.close-modal').forEach(button => {
+            button.addEventListener('click', closeAllModals);
+        });
+
+        // 切换到注册/登录
+        document.getElementById('switchToRegister').addEventListener('click', () => {
+            document.getElementById('loginModal').classList.add('hidden');
+            document.getElementById('registerModal').classList.remove('hidden');
+        });
+
+        document.getElementById('switchToLogin').addEventListener('click', () => {
+            document.getElementById('registerModal').classList.add('hidden');
+            document.getElementById('loginModal').classList.remove('hidden');
+        });
+
+        // 新建笔记按钮事件
+        document.getElementById('newNoteBtn').addEventListener('click', () => {
+            currentNote = null;
+            document.getElementById('editorModalTitle').textContent = '新建笔记';
+            document.getElementById('noteEditorForm').reset();
+            document.getElementById('noteEditorModal').classList.remove('hidden');
+        });
+
+        // 编辑笔记按钮事件
+        document.getElementById('editNoteBtn').addEventListener('click', () => {
+            if (!currentNote) return;
+            
+            document.getElementById('editorModalTitle').textContent = '编辑笔记';
+            document.getElementById('noteTitle').value = currentNote.title;
+            document.getElementById('noteCategory').value = currentNote.category;
+            document.getElementById('noteContent').value = currentNote.content;
+            document.getElementById('noteTags').value = currentNote.tags.join(', ');
+            
+            document.getElementById('noteEditorModal').classList.remove('hidden');
+        });
+
+        // 空状态登录按钮
+        document.getElementById('emptyStateLoginBtn').addEventListener('click', () => {
+            document.getElementById('loginModal').classList.remove('hidden');
+        });
+
+        // 登录提示框按钮事件
+        document.getElementById('promptLoginBtn').addEventListener('click', () => {
+            document.getElementById('loginModal').classList.remove('hidden');
+            loginPromptOverlay.classList.remove('show');
+        });
+
+        document.getElementById('promptRegisterBtn').addEventListener('click', () => {
+            document.getElementById('registerModal').classList.remove('hidden');
+            loginPromptOverlay.classList.remove('show');
+        });
+
+        // 顶部导航栏登录/注册按钮事件
+        document.getElementById('loginBtn').addEventListener('click', () => {
+            document.getElementById('loginModal').classList.remove('hidden');
+        });
+
+        document.getElementById('registerBtn').addEventListener('click', () => {
+            document.getElementById('registerModal').classList.remove('hidden');
+        });
+
+        // 主题切换
+        document.getElementById('themeToggle').addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        });
+
+        // 初始化主题
+        if (localStorage.getItem('theme') === 'dark' || 
+            (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+
+        // 页面加载时检查登录状态
+        window.addEventListener('load', () => {
+            checkLoginStatus();
+            
+            // 监听网络状态变化，网络恢复时尝试同步
+            window.addEventListener('online', () => {
+                if (currentUser) {
+                    loadUserNotes();
+                }
+            });
+        });
+    </script>
+    <script src="临时草稿自动保存.js"></script>
+</body>
+</html>
